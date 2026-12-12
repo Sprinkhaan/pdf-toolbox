@@ -7,6 +7,10 @@ A local desktop app for editing PDF metadata and rearranging pages. Built with T
 
 Open or drop a PDF into the app. **Save** writes both tools’ pending changes to the original file. PDF processing happens locally.
 
+## What’s next
+
+The goal is to build a broader PDF toolbox one tool at a time. Filling in forms and placing signatures on pages are next on the list.
+
 ## Run locally
 
 Install Node.js 22.13 or later, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
