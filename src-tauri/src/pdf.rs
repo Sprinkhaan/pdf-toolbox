@@ -1,4 +1,5 @@
 mod info;
+mod pages;
 mod xmp;
 
 use lopdf::{Document, Object};
@@ -46,14 +47,30 @@ pub async fn open_pdf(path: PathBuf) -> Result<PdfFile, String> {
 }
 
 #[tauri::command]
-pub async fn save_metadata(
+pub async fn pdf_preview(path: PathBuf, revision: String) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes = read_pdf_bytes(&path)?;
+        if fingerprint(&bytes) != revision {
+            return Err(CHANGED.into());
+        }
+        Ok(tauri::ipc::Response::new(bytes))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn save_pdf(
     path: PathBuf,
     revision: String,
     metadata: Metadata,
+    page_order: Option<Vec<u32>>,
 ) -> Result<PdfFile, String> {
-    tauri::async_runtime::spawn_blocking(move || save(path, &revision, metadata))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        save(path, &revision, metadata, page_order.as_deref())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 fn read_pdf_bytes(path: &Path) -> Result<Vec<u8>, String> {
@@ -127,6 +144,7 @@ fn save(
     path: PathBuf,
     revision: &str,
     metadata: Metadata,
+    page_order: Option<&[u32]>,
 ) -> Result<PdfFile, String> {
     let _guard = SAVE_LOCK.lock().map_err(|error| error.to_string())?;
     let (mut document, current_revision) = load(&path)?;
@@ -137,7 +155,11 @@ fn save(
     if result.signed {
         return Err("Opslaan is uitgeschakeld voor digitaal ondertekende PDF’s.".into());
     }
-    if result.metadata == metadata {
+    let pages_changed = match page_order {
+        Some(order) => pages::reorder(&mut document, order)?,
+        None => false,
+    };
+    if result.metadata == metadata && !pages_changed {
         return Ok(result);
     }
 
@@ -242,7 +264,7 @@ mod tests {
             kind: info::Kind::Boolean,
             value: "true".into(),
         });
-        let edited = save(path.clone(), &revision, metadata).unwrap();
+        let edited = save(path.clone(), &revision, metadata, None).unwrap();
 
         let (reopened, on_disk_revision) = load(&path).unwrap();
         let fields = info::read(&reopened).unwrap();
@@ -255,11 +277,133 @@ mod tests {
         assert_eq!(edited.revision, on_disk_revision);
         assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
 
-        let error = save(path.clone(), &revision, Metadata::default())
+        let error = save(path.clone(), &revision, Metadata::default(), None)
             .err()
             .unwrap();
         assert_eq!(error, CHANGED);
         assert_eq!(fingerprint(&fs::read(path).unwrap()), on_disk_revision);
+    }
+
+    fn page_tree_fixture(path: &Path) -> Vec<lopdf::ObjectId> {
+        let mut document = Document::with_version("1.7");
+        let root = document.new_object_id();
+        let mut branches = Vec::new();
+        let mut pages = Vec::new();
+        for (marker, rotation) in [("A", 0), ("B", 90)] {
+            let branch = document.new_object_id();
+            let resources = document.add_object(dictionary! { "Marker" => marker });
+            let children = (0..2)
+                .map(|index| {
+                    let content = document.add_object(Stream::new(
+                        dictionary! {},
+                        format!("% {marker}{index}\nq Q").into_bytes(),
+                    ));
+                    let mut page = dictionary! {
+                        "Type" => "Page",
+                        "Parent" => branch,
+                        "Contents" => content,
+                    };
+                    if marker == "B" && index == 0 {
+                        page.set("Rotate", 180);
+                    }
+                    let id = document.add_object(page);
+                    pages.push(id);
+                    Object::Reference(id)
+                })
+                .collect::<Vec<_>>();
+            document.objects.insert(
+                branch,
+                dictionary! {
+                    "Type" => "Pages",
+                    "Parent" => root,
+                    "Kids" => children,
+                    "Count" => 2,
+                    "Resources" => resources,
+                    "CropBox" => vec![1.into(), 2.into(), 90.into(), 95.into()],
+                    "Rotate" => rotation,
+                }
+                .into(),
+            );
+            branches.push(Object::Reference(branch));
+        }
+        document.objects.insert(
+            root,
+            dictionary! {
+                "Type" => "Pages",
+                "Kids" => branches,
+                "Count" => 4,
+                "MediaBox" => vec![0.into(), 0.into(), 100.into(), 100.into()],
+            }
+            .into(),
+        );
+        let catalog = document.add_object(dictionary! { "Type" => "Catalog", "Pages" => root });
+        document.trailer.set("Root", catalog);
+        document.save(path).unwrap();
+        pages
+    }
+
+    #[test]
+    fn saves_reordered_pages_and_metadata_without_losing_page_contents_or_inheritance() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("pagina-volgorde.pdf");
+        let ids = page_tree_fixture(&path);
+        let (original, revision) = load(&path).unwrap();
+        let mut draft = describe(path.clone(), revision.clone(), &original)
+            .unwrap()
+            .metadata;
+        draft.fields.push(info::Field {
+            key: "Title".into(),
+            kind: info::Kind::Text,
+            value: "Vier pagina’s".into(),
+        });
+        save(path.clone(), &revision, draft, Some(&[2, 4, 1, 3])).unwrap();
+
+        let (reopened, _) = load(&path).unwrap();
+        assert_eq!(
+            reopened.page_iter().collect::<Vec<_>>(),
+            vec![ids[1], ids[3], ids[0], ids[2]]
+        );
+        for ((id, rotation), marker) in ids
+            .into_iter()
+            .zip([0, 0, 180, 90])
+            .zip([b"A", b"A", b"B", b"B"])
+        {
+            let page = reopened.get_object(id).unwrap().as_dict().unwrap();
+            assert_eq!(page.get(b"Rotate").unwrap().as_i64().unwrap(), rotation);
+            assert!(page.has(b"CropBox"));
+            let resources = page
+                .get_deref(b"Resources", &reopened)
+                .unwrap()
+                .as_dict()
+                .unwrap();
+            assert_eq!(resources.get(b"Marker").unwrap().as_name().unwrap(), marker);
+            assert_eq!(
+                reopened.get_page_content_with_limit(id, 1024).unwrap(),
+                original.get_page_content_with_limit(id, 1024).unwrap()
+            );
+        }
+        assert_eq!(info::read(&reopened).unwrap()[0].value, "Vier pagina’s");
+    }
+
+    #[test]
+    fn invalid_or_unchanged_page_orders_leave_the_file_untouched() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("vier-paginas.pdf");
+        page_tree_fixture(&path);
+        let (_, revision) = load(&path).unwrap();
+        for order in [&[1, 1, 3, 4][..], &[0, 2, 3, 4], &[1, 2, 3, 5], &[1, 2]] {
+            assert!(save(path.clone(), &revision, Metadata::default(), Some(order)).is_err());
+            assert_eq!(fingerprint(&fs::read(&path).unwrap()), revision);
+        }
+        let saved = save(
+            path.clone(),
+            &revision,
+            Metadata::default(),
+            Some(&[1, 2, 3, 4]),
+        )
+        .unwrap();
+        assert_eq!(saved.revision, revision);
+        assert_eq!(fingerprint(&fs::read(path).unwrap()), revision);
     }
 
     const XMP: &str = r#"<?xml version="1.0" encoding="UTF-16"?>
@@ -290,7 +434,7 @@ mod tests {
             });
         }
         metadata.xmp = Some(XMP.into());
-        save(path.clone(), &revision, metadata).unwrap();
+        save(path.clone(), &revision, metadata, None).unwrap();
 
         let (reopened, _) = load(&path).unwrap();
         let fields = info::read(&reopened).unwrap();
@@ -335,14 +479,14 @@ mod tests {
         assert!(xml.contains("UTF-8"));
 
         metadata.xmp = Some("<invalid".into());
-        assert!(save(path.clone(), &revision, metadata).is_err());
+        assert!(save(path.clone(), &revision, metadata, None).is_err());
         assert_eq!(fingerprint(&fs::read(&path).unwrap()), revision);
 
         let mut metadata = describe(path.clone(), revision.clone(), &original)
             .unwrap()
             .metadata;
         metadata.xmp = Some(xml.replace("Voorbeeld", "Bewerkt"));
-        save(path.clone(), &revision, metadata).unwrap();
+        save(path.clone(), &revision, metadata, None).unwrap();
         let (reopened, _) = load(&path).unwrap();
         let xml = xmp::read(&reopened).unwrap().unwrap();
         assert!(xml.contains("Bewerkt"));
