@@ -1,0 +1,21 @@
+[package]
+name = "pdf-toolbox"
+version = "0.1.0"
+description = "Lokale PDF-tools voor macOS en Windows"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+dunce = "1"
+
+lopdf = { version = "0.48", default-features = false }
+roxmltree = "0.21"
+regex = "1"
+
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tempfile = "3"

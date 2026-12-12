@@ -1,0 +1,157 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #242d27;
+  background: #f7f8f3;
+  font-synthesis: none;
+  color-scheme: light;
+  --green: #264938;
+  --muted: #56655c;
+  --line: #dce3d8;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+h1, h2, p { margin: 0; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 70px;
+  padding: 12px clamp(22px, 5vw, 48px);
+  border-bottom: 1px solid var(--line);
+  background: #fcfdf9;
+}
+
+.brand { display: flex; align-items: center; gap: 11px; font-weight: 720; }
+.brand-mark, .section-icon, .upload-icon, .file-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.brand-mark { width: 35px; height: 35px; color: #f5f8ee; background: var(--green); border-radius: 9px; }
+
+main { width: min(100% - 48px, 680px); margin: clamp(32px, 7vh, 60px) auto 40px; }
+.heading { display: flex; align-items: center; gap: 15px; margin-bottom: 25px; }
+.section-icon { width: 47px; height: 47px; border-radius: 12px; color: var(--green); background: #e6eddf; }
+h1 { font-size: 32px; letter-spacing: -.045em; line-height: 1.12; }
+.heading p, .drop-zone p { color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+.drop-zone {
+  position: relative;
+  min-height: 310px;
+  padding: 44px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px dashed #9aa99b;
+  border-radius: 16px;
+  background: #fcfdf9;
+}
+.drop-zone.is-dragging { background: #e6eddf; border-color: var(--green); }
+.upload-icon { width: 57px; height: 57px; border-radius: 15px; background: #eaf0e5; color: var(--green); margin-bottom: 17px; }
+.drop-zone h2 { font-size: 21px; letter-spacing: -.025em; }
+.drop-zone .button { margin-top: 24px; }
+.load-status { margin-top: 12px; color: var(--muted); font-size: 13px; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+}
+.primary { background: var(--green); color: #fff; }
+.primary:hover:enabled { background: #34604a; }
+.secondary { background: #fff; color: var(--green); border-color: #cdd9ce; }
+.secondary:hover:enabled { background: #edf2e9; }
+.button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid #498062; outline-offset: 3px; }
+
+.document { background: #fff; border: 1px solid var(--line); border-radius: 15px; overflow: hidden; }
+.file-row { display: flex; align-items: center; gap: 12px; padding: 16px 21px; background: #fbfcf8; border-bottom: 1px solid var(--line); }
+.file-icon { width: 41px; height: 41px; color: var(--green); background: #eaf0e6; border-radius: 9px; }
+.file-details { min-width: 0; }
+.file-details h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.file-details p { margin-top: 3px; font-size: 13px; color: var(--muted); }
+.editor { padding: 20px 21px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.fields label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; }
+.fields .wide { grid-column: 1 / -1; }
+input { width: 100%; padding: 8px 10px; min-height: 37px; border: 1px solid #cdd8cd; border-radius: 7px; color: inherit; font-size: 14px; }
+input:read-only { background: #f5f7f2; }
+input:focus-visible { outline-offset: 1px; }
+.form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 21px; border-top: 1px solid var(--line); }
+.save-status, .notice { color: var(--muted); font-size: 13px; }
+.notice { display: flex; align-items: flex-start; gap: 8px; margin-top: 13px; line-height: 1.45; }
+.notice svg { flex: none; margin-top: 1px; }
+.error { margin-bottom: 16px; padding: 12px 15px; border: 1px solid #e8bbb0; border-radius: 8px; background: #fdf2ef; color: #7e341f; font-size: 14px; overflow-wrap: anywhere; }
+.drop-overlay { position: fixed; inset: 0; background: #f7f8f3ed; display: grid; place-items: center; pointer-events: none; }
+.drop-overlay div { display: grid; justify-items: center; gap: 15px; padding: 40px; border: 1px dashed #738b79; border-radius: 15px; color: var(--green); font-weight: 680; }
+
+.document { overflow: visible; }
+.file-row { border-radius: 14px 14px 0 0; }
+.form-footer {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  border-radius: 0 0 14px 14px;
+}
+.metadata-switch {
+  display: flex;
+  gap: 20px;
+  padding: 0 21px;
+  border-bottom: 1px solid var(--line);
+}
+.metadata-switch button {
+  padding: 12px 1px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.metadata-switch button[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+textarea, select {
+  width: 100%;
+  min-width: 0;
+  min-height: 37px;
+  padding: 8px 10px;
+  border: 1px solid #cdd8cd;
+  border-radius: 7px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+textarea { resize: vertical; font-weight: 400; }
+textarea:read-only, select:disabled { background: #f5f7f2; }
+.extra-metadata { margin-top: 21px; padding-top: 18px; border-top: 1px solid var(--line); }
+.extra-metadata h3 { margin: 0 0 12px; font-size: 14px; }
+.custom-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(125px, 30%) auto;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.custom-field label, .xml-label { display: grid; min-width: 0; gap: 6px; font-size: 13px; font-weight: 650; }
+.icon-button { padding: 6px 10px; min-height: 37px; }
+.add-field, .xmp-heading { display: flex; align-items: center; gap: 10px; }
+.xmp-heading { justify-content: space-between; margin-bottom: 16px; }
+.xmp-heading p, .xmp-empty p { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.xmp-empty .button { margin-top: 12px; }
+.technical-name { color: var(--muted); overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 12px; font-weight: 400; }
+.xml-source { min-height: 280px; font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.5; }
+.signed-notice { margin: 13px 21px; }
