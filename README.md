@@ -1,10 +1,28 @@
 # PDF Toolbox
 
-Local PDF metadata editor built with Tauri, Rust, React and TypeScript.
+A local desktop app for editing PDF metadata and rearranging pages. Built with Tauri, Rust, React and TypeScript.
 
-Open or drop a PDF to edit document information and XMP. Save writes to the original file.
+- **Metadata** — Edit the title, author, creator, dates and custom PDF fields. View XMP properties or edit the full XML packet.
+- **Pages** — Preview pages, then drag the thumbnails to change their order. Arrow buttons offer one-step moves.
+
+Open or drop a PDF into the app. **Save** writes both tools’ pending changes to the original file. PDF processing happens locally.
+
+## Run locally
+
+Install Node.js 22.13 or later, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
 
 ```sh
 npm ci
 npm run tauri dev
 ```
+
+The app has been built for macOS. Windows is a target platform and still needs manual verification.
+
+## Tests
+
+```sh
+npm test
+cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+The tests cover page moves, saving and reopening a reordered PDF, and preserving page content and metadata.
